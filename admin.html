@@ -26,10 +26,11 @@ button:disabled{opacity:.5}
 <div class="bar"><b>🔒 అడ్మిన్ - మోత్కూర్ టైమ్స్</b><span id="who"></span><button id="out" hidden>లాగౌట్</button></div>
 <main>
 <section id="login">
-  <h3 style="margin-top:0">మొబైల్ నంబర్‌తో లాగిన్</h3>
-  <label>మొబైల్ నంబర్ (+91)<input id="ph" type="tel" inputmode="numeric" maxlength="10" placeholder="10 అంకెల నంబర్"></label>
-  <button id="send" class="p">OTP పంపండి</button>
-  <div id="otpbox" hidden style="margin-top:14px"><label>SMS లో వచ్చిన OTP<input id="otp" inputmode="numeric" maxlength="6" placeholder="6 అంకెలు"></label><button id="ver" class="p">లాగిన్</button></div>
+  <h3 style="margin-top:0">అడ్మిన్ లాగిన్</h3>
+  <label>ఇమెయిల్<input id="em" type="email" autocomplete="username" inputmode="email"></label>
+  <label>పాస్‌వర్డ్<input id="pw" type="password" autocomplete="current-password"></label>
+  <button id="send" class="p">లాగిన్</button>
+  <button id="fg" type="button" style="margin-left:8px">పాస్‌వర్డ్ మర్చిపోయారా?</button>
   <p id="msg"></p>
 </section>
 <section id="panel" hidden>
@@ -51,7 +52,7 @@ button:disabled{opacity:.5}
 </main>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {getAuth,RecaptchaVerifier,signInWithPhoneNumber,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getAuth,signInWithEmailAndPassword,sendPasswordResetEmail,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {getFirestore,collection,query,limit,getDocs,getDoc,doc,writeBatch,updateDoc} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import {firebaseConfig} from "./config.js";
 const CATS=["తాజా వార్తలు","రాజకీయం","క్రైమ్","విద్య","వైద్యం","పూజా కార్యక్రమాలు"];
@@ -62,22 +63,22 @@ const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 auth.languageCode="te";
 $("ct").innerHTML=CATS.map(c=>`<option>${c}</option>`).join("");
 const show=id=>["login","panel","editor"].forEach(x=>$(x).hidden=x!==id);
-const ERR={"auth/invalid-phone-number":"నంబర్ సరిగ్గా లేదు","auth/too-many-requests":"ఎక్కువసార్లు ప్రయత్నించారు, కాసేపు ఆగి మళ్ళీ చూడండి","auth/invalid-verification-code":"OTP తప్పు","auth/code-expired":"OTP గడువు ముగిసింది, మళ్ళీ పంపండి","auth/captcha-check-failed":"సెక్యూరిటీ చెక్ విఫలమైంది, మళ్ళీ ప్రయత్నించండి","auth/unauthorized-domain":"ఈ వెబ్‌సైట్ డొమైన్‌ను Firebase లో అనుమతించలేదు","auth/invalid-api-key":"config.js లో apiKey తప్పుగా ఉంది","auth/api-key-not-valid.-please-pass-a-valid-api-key.":"config.js లో apiKey తప్పుగా ఉంది","auth/operation-not-allowed":"Firebase లో Phone లాగిన్ ఆన్ చేయలేదు"};
+const ERR={"auth/invalid-credential":"ఇమెయిల్ లేదా పాస్‌వర్డ్ తప్పు","auth/wrong-password":"పాస్‌వర్డ్ తప్పు","auth/user-not-found":"ఈ ఇమెయిల్‌తో అడ్మిన్ ఖాతా లేదు","auth/invalid-email":"ఇమెయిల్ సరిగ్గా లేదు","auth/too-many-requests":"ఎక్కువసార్లు ప్రయత్నించారు, కాసేపు ఆగి మళ్ళీ చూడండి","auth/operation-not-allowed":"Firebase లో Email/Password లాగిన్ ఆన్ చేయలేదు","auth/invalid-api-key":"config.js లో apiKey తప్పుగా ఉంది","auth/network-request-failed":"ఇంటర్నెట్ సమస్య"};
 const err=e=>($("msg").textContent=ERR[e.code]||("లోపం: "+(e.code||e.message)));
-let conf=null,ver=null;
 $("send").onclick=async()=>{
-  $("msg").textContent="";
-  const n=$("ph").value.replace(/\D/g,"");
-  if(n.length!==10){$("msg").textContent="10 అంకెల నంబర్ ఇవ్వండి";return}
-  try{
-    if(!ver)ver=new RecaptchaVerifier(auth,"send",{size:"invisible"});
-    conf=await signInWithPhoneNumber(auth,"+91"+n,ver);
-    $("otpbox").hidden=false;$("msg").textContent="OTP పంపాము.";$("msg").style.color="#0a6b2d";
-  }catch(e){err(e);try{ver.clear()}catch(x){}ver=null}
-};
-$("ver").onclick=async()=>{
   $("msg").style.color="#a00";$("msg").textContent="";
-  try{await conf.confirm($("otp").value.trim())}catch(e){err(e)}
+  const em=$("em").value.trim(),pw=$("pw").value;
+  if(!em||!pw){$("msg").textContent="ఇమెయిల్, పాస్‌వర్డ్ రెండూ ఇవ్వండి";return}
+  $("send").disabled=true;
+  try{await signInWithEmailAndPassword(auth,em,pw)}catch(e){err(e)}
+  $("send").disabled=false;
+};
+$("pw").onkeydown=e=>{if(e.key==="Enter")$("send").click()};
+$("fg").onclick=async()=>{
+  $("msg").style.color="#a00";$("msg").textContent="";
+  const em=$("em").value.trim();
+  if(!em){$("msg").textContent="ముందు ఇమెయిల్ ఇవ్వండి";return}
+  try{await sendPasswordResetEmail(auth,em);$("msg").style.color="#0a6b2d";$("msg").textContent="పాస్‌వర్డ్ మార్చే లింక్ ఇమెయిల్‌కు పంపాము."}catch(e){err(e)}
 };
 $("out").onclick=()=>signOut(auth);
 let DOCS={};
@@ -90,9 +91,9 @@ async function refresh(){
 }
 onAuthStateChanged(auth,async u=>{
   if(!u){show("login");$("out").hidden=true;$("who").textContent="";return}
-  $("out").hidden=false;$("who").textContent=u.phoneNumber||"";
+  $("out").hidden=false;$("who").textContent=u.email||"";
   try{await refresh();show("panel")}
-  catch(e){show("login");$("msg").style.color="#a00";$("msg").textContent=e.code==="permission-denied"?"ఈ నంబర్‌కు అడ్మిన్ అనుమతి లేదు.":("లోపం: "+(e.code||e.message))}
+  catch(e){show("login");$("msg").style.color="#a00";$("msg").textContent=e.code==="permission-denied"?"ఈ ఇమెయిల్‌కు అడ్మిన్ అనుమతి లేదు.":("లోపం: "+(e.code||e.message))}
 });
 $("list").onclick=async e=>{
   const b=e.target.closest("button");if(!b)return;
